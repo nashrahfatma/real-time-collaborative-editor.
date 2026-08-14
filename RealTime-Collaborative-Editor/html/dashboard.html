@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | Real-Time Editor</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="logo-mark" style="color:#16233D;"><span class="dot"></span> Real-Time Editor</div>
+        <div class="topbar-right">
+            <div class="user-chip">
+                <span class="user-avatar">{{ username[0]|upper }}</span>
+                {{ username }}
+            </div>
+            <a href="/logout" class="btn-outline">Logout</a>
+        </div>
+    </header>
+
+    <main class="dashboard-wrapper">
+        <div class="dashboard-hero">
+            <h1>Your Documents</h1>
+            <p>Create a document and share it — everyone sees edits live as you type.</p>
+        </div>
+
+        <section class="new-doc-card">
+            <h2>Create a new document</h2>
+            <form method="POST" action="/dashboard" class="inline-form">
+                <input type="text" name="title" placeholder="e.g. Q3 Project Notes" required>
+                <button type="submit" class="btn-primary">+ New Document</button>
+            </form>
+        </section>
+
+        <section class="doc-list-section">
+            <h2>All documents</h2>
+
+            {% if documents %}
+                <div class="doc-grid">
+                    {% for doc in documents %}
+                        <a href="/editor/{{ doc.id }}" class="doc-card">
+                            <div class="doc-icon">{{ doc.title[0]|upper }}</div>
+                            <h3>{{ doc.title }}</h3>
+                            <p class="doc-meta">Last edited: {{ doc.updated_at }}</p>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state">No documents yet. Create your first one above to get started.</div>
+            {% endif %}
+        </section>
+    </main>
+</body>
+</html>

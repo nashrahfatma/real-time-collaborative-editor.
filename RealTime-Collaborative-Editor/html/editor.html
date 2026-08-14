@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ document.title }} | Real-Time Editor</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="logo-mark" style="color:#16233D;"><span class="dot"></span> Real-Time Editor</div>
+        <div class="topbar-right">
+            <span class="save-status"><span class="dot"></span> <span id="save-status">All changes saved</span></span>
+            <button type="button" id="share-btn" class="btn-outline">🔗 Share</button>
+            <a href="/dashboard" class="btn-outline">← Dashboard</a>
+        </div>
+    </header>
+
+    <main class="editor-page-wrapper">
+        <div class="editor-title-row">
+            <h2 class="doc-title">{{ document.title }}</h2>
+        </div>
+
+        <!-- Toolbar: real formatting buttons using document.execCommand -->
+        <div class="editor-toolbar">
+            <button type="button" data-cmd="bold" title="Bold"><b>B</b></button>
+            <button type="button" data-cmd="italic" title="Italic"><i>I</i></button>
+            <button type="button" data-cmd="underline" title="Underline"><u>U</u></button>
+            <button type="button" data-cmd="strikeThrough" title="Strikethrough"><s>S</s></button>
+            <div class="toolbar-divider"></div>
+            <button type="button" data-cmd="formatBlock" data-value="H1" title="Heading 1">H1</button>
+            <button type="button" data-cmd="formatBlock" data-value="H2" title="Heading 2">H2</button>
+            <button type="button" data-cmd="formatBlock" data-value="P" title="Paragraph">¶</button>
+            <div class="toolbar-divider"></div>
+            <button type="button" data-cmd="insertUnorderedList" title="Bullet list">&bull; List</button>
+            <button type="button" data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+
+            <div class="collab-avatars" id="collab-avatars" title="Currently editing"></div>
+        </div>
+
+        <div id="editor-box" contenteditable="true" spellcheck="true"></div>
+    </main>
+
+    <!-- Socket.IO client library (served automatically by Flask-SocketIO) -->
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <script>
+        const docId = {{ document.id }};
+        const socket = io();
+        const editorBox = document.getElementById("editor-box");
+        const saveStatus = document.getElementById("save-status");
+        const toolbarButtons = document.querySelectorAll(".editor-toolbar button");
+
+        let typingTimer;
+        const SAVE_DELAY_MS = 1500;
+        let isRemoteUpdate = false;
+
+        // ---- Toolbar: apply formatting to the current selection ----
+        toolbarButtons.forEach((btn) => {
+            btn.addEventListener("click", () => {
+                editorBox.focus();
+                const cmd = btn.dataset.cmd;
+                const value = btn.dataset.value || null;
+                document.execCommand(cmd, false, value);
+                broadcastChange();
+            });
+        });
+
+        // ---- Join this document's real-time room ----
+        const myUsername = "{{ username }}";
+        socket.emit("join_document", { doc_id: docId, username: myUsername });
+
+        socket.on("load_content", (data) => {
+            editorBox.innerHTML = data.content || "";
+        });
+
+        // ---- Show who currently has this document open ----
+        const collabAvatars = document.getElementById("collab-avatars");
+        socket.on("presence_update", (data) => {
+            collabAvatars.innerHTML = "";
+            data.users.forEach((name) => {
+                const avatar = document.createElement("span");
+                avatar.className = "user-avatar";
+                avatar.title = name;
+                avatar.textContent = name.charAt(0).toUpperCase();
+                collabAvatars.appendChild(avatar);
+            });
+        });
+
+        // ---- Helpers: remember and restore the cursor position ----
+        // Without these, replacing innerHTML on every remote update would
+        // always jump the local user's cursor back to the very start,
+        // interrupting them if they're typing at the same moment.
+        function getCaretOffset(el) {
+            const selection = window.getSelection();
+            if (!selection.rangeCount) return null;
+            const range = selection.getRangeAt(0);
+            const preRange = range.cloneRange();
+            preRange.selectNodeContents(el);
+            preRange.setEnd(range.endContainer, range.endOffset);
+            return preRange.toString().length;
+        }
+
+        function setCaretOffset(el, offset) {
+            const range = document.createRange();
+            const selection = window.getSelection();
+            let remaining = offset;
+            let found = false;
+
+            function walk(node) {
+                if (found) return;
+                if (node.nodeType === Node.TEXT_NODE) {
+                    if (remaining <= node.length) {
+                        range.setStart(node, remaining);
+                        range.collapse(true);
+                        found = true;
+                    } else {
+                        remaining -= node.length;
+                    }
+                } else {
+                    for (const child of node.childNodes) walk(child);
+                }
+            }
+            walk(el);
+
+            if (found) {
+                selection.removeAllRanges();
+                selection.addRange(range);
+            }
+        }
+
+        // ---- Receive live edits from other collaborators ----
+        socket.on("update_content", (data) => {
+            isRemoteUpdate = true;
+
+            // Only preserve/restore the cursor if THIS user currently has
+            // the editor focused (i.e. they might be mid-keystroke).
+            const wasFocused = document.activeElement === editorBox;
+            const savedOffset = wasFocused ? getCaretOffset(editorBox) : null;
+
+            editorBox.innerHTML = data.content;
+
+            if (wasFocused && savedOffset !== null) {
+                setCaretOffset(editorBox, savedOffset);
+            }
+
+            isRemoteUpdate = false;
+        });
+
+        // ---- Broadcast our own edits + schedule auto-save ----
+        function broadcastChange() {
+            if (isRemoteUpdate) return;
+
+            socket.emit("text_change", {
+                doc_id: docId,
+                content: editorBox.innerHTML
+            });
+
+            saveStatus.textContent = "Saving...";
+            clearTimeout(typingTimer);
+            typingTimer = setTimeout(() => {
+                socket.emit("save_document", {
+                    doc_id: docId,
+                    content: editorBox.innerHTML
+                });
+            }, SAVE_DELAY_MS);
+        }
+
+        editorBox.addEventListener("input", broadcastChange);
+
+        socket.on("save_status", (data) => {
+            if (data.status === "saved") {
+                saveStatus.textContent = "All changes saved";
+            }
+        });
+
+        // ---- Share button: copy this document's URL so others can join ----
+        const shareBtn = document.getElementById("share-btn");
+        shareBtn.addEventListener("click", () => {
+            navigator.clipboard.writeText(window.location.href).then(() => {
+                const original = shareBtn.textContent;
+                shareBtn.textContent = "✓ Link copied!";
+                setTimeout(() => { shareBtn.textContent = original; }, 2000);
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account | Real-Time Editor</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-brand-panel">
+            <div class="logo-mark"><span class="dot"></span> Real-Time Editor</div>
+
+            <h2>Your documents, <span>always in sync.</span></h2>
+
+            <ul class="feature-list">
+                <li>Create unlimited documents</li>
+                <li>Invite others and edit together instantly</li>
+                <li>Never lose a draft — everything auto-saves</li>
+            </ul>
+
+            <p class="auth-footnote">Built with Flask, Socket.IO &amp; MySQL</p>
+        </div>
+
+        <div class="auth-form-panel">
+            <div class="auth-card">
+                <h1 class="title">Create your account</h1>
+                <p class="subtitle">It only takes a minute</p>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }}">{{ message }}</div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <form method="POST" action="/register">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" required placeholder="janedoe">
+
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required placeholder="you@example.com">
+
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required placeholder="••••••••">
+
+                    <button type="submit" class="btn-primary">Create Account</button>
+                </form>
+
+                <p class="switch-link">Already have an account? <a href="/login">Log in</a></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

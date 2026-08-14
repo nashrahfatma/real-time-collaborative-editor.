@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log In | Real-Time Editor</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="auth-wrapper">
+        <div class="auth-brand-panel">
+            <div class="logo-mark"><span class="dot"></span> Real-Time Editor</div>
+
+            <h2>Write together, <span>in real time.</span></h2>
+
+            <ul class="feature-list">
+                <li>Live multi-user editing over WebSockets</li>
+                <li>Auto-saved to the cloud as you type</li>
+                <li>Clean, distraction-free writing space</li>
+            </ul>
+
+            <p class="auth-footnote">Built with Flask, Socket.IO &amp; MySQL</p>
+        </div>
+
+        <div class="auth-form-panel">
+            <div class="auth-card">
+                <h1 class="title">Welcome back</h1>
+                <p class="subtitle">Log in to access your documents</p>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }}">{{ message }}</div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                <form method="POST" action="/login">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" required placeholder="you@example.com">
+
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" required placeholder="••••••••">
+
+                    <button type="submit" class="btn-primary">Log In</button>
+                </form>
+
+                <p class="switch-link">Don't have an account? <a href="/register">Create one</a></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
